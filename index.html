@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bulk Serial Barcode Sticker Generator & Printer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <!-- JsBarcode for crisp Code 128 barcodes -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <!-- SheetJS (XLSX) for reading Excel (.xlsx, .xls) and CSV files directly in browser -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --label-w: 50mm;
+      --label-h: 25mm;
+      --col-gap: 2mm;
+      --cols: 2;
+      --row-w: 102mm;
+      --desc-size: 9pt;
+      --serial-size: 8.5pt;
+      --pad-v: 1.5mm;
+      --pad-h: 2mm;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      -webkit-user-select: text;
+      -moz-user-select: text;
+      -ms-user-select: text;
+      user-select: text;
+    }
+
+    /* Sticker Row & Individual Sticker Styling (Screen Preview) */
+    .print-sheet {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 20px;
+    }
+
+    .sticker-row {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), var(--label-w));
+      column-gap: var(--col-gap);
+      width: var(--row-w);
+      height: var(--label-h);
+      background: transparent;
+      box-sizing: border-box;
+    }
+
+    .sticker-cell {
+      width: var(--label-w);
+      height: var(--label-h);
+      background-color: #ffffff;
+      box-sizing: border-box;
+      padding: var(--pad-v) var(--pad-h);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      position: relative;
+      border-radius: 3px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .show-guides .sticker-cell {
+      border: 1px dashed #94a3b8;
+    }
+
+    .sticker-desc {
+      font-family: 'Inter', Arial, sans-serif;
+      font-weight: 700;
+      font-size: var(--desc-size);
+      line-height: 1.1;
+      color: #000000;
+      text-align: center;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+
+    .sticker-barcode-wrap {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sticker-barcode-wrap svg {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+
+    .sticker-serial {
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+      font-weight: 700;
+      font-size: var(--serial-size);
+      line-height: 1.1;
+      letter-spacing: 0.3px;
+      color: #000000;
+      text-align: center;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* Custom Scrollbar for workspace */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    /* PRINT STYLES - Clean Thermal Printer Output */
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #preview-wrapper {
+        position: static !important;
+        overflow: visible !important;
+        height: auto !important;
+        width: auto !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+      }
+
+      .print-sheet {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        gap: 0 !important;
+      }
+
+      .sticker-row {
+        page-break-after: always;
+        break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .sticker-row:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .sticker-cell {
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+  <!-- Dynamic @page style tag updated by JS -->
+  <style id="dynamic-page-style">
+    @page {
+      size: 102mm 25mm;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="no-print bg-slate-900 text-white px-4 py-3 shadow-md flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+    <div class="flex items-center gap-3">
+      <div class="bg-blue-600 p-2 rounded-lg flex items-center justify-center">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2v16H3V4zm4 0h1v16H7V4zm3 0h2v16h-2V4zm4 0h1v16h-1V4zm3 0h3v16h-3V4z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold leading-tight tracking-tight">Bulk Serial Barcode Sticker Studio</h1>
+        <p class="text-xs text-slate-400">50mm × 25mm (2" × 1") Thermal Label Generator & Direct Printer</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs flex items-center gap-3">
+        <div>
+          <span class="text-slate-400">Stickers:</span>
+          <span id="stat-stickers" class="font-bold text-emerald-400 ml-1">0</span>
+        </div>
+        <div class="h-3 w-px bg-slate-700"></div>
+        <div>
+          <span class="text-slate-400">Rows:</span>
+          <span id="stat-rows" class="font-bold text-sky-400 ml-1">0</span>
+        </div>
+      </div>
+
+      <button onclick="toggleSettingsDrawer()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Printer Settings</span>
+      </button>
+
+      <button onclick="openPrintTips()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="hidden sm:inline">Print Guide</span>
+      </button>
+
+      <button onclick="triggerPrint()" class="bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+        </svg>
+        Print Labels
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Two-Column Workspace -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0">
+
+    <!-- Left Controls Panel (Focused on Serial Input to Fit One Page Cleanly) -->
+    <aside class="no-print lg:col-span-5 xl:col-span-4 bg-white border-r border-slate-200 flex flex-col justify-between lg:h-[calc(100vh-60px)] lg:overflow-y-auto">
+      
+      <!-- Step 1: Data Source Tabs -->
+      <div class="p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Import Serial Numbers</span>
+          <button onclick="loadSampleData()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-md transition cursor-pointer">
+            Load Sample Data
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+          <button id="tab-btn-paste" onclick="switchInputTab('paste')" class="py-1.5 px-3 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer">
+            Paste / Quick Entry
+          </button>
+          <button id="tab-btn-upload" onclick="switchInputTab('upload')" class="py-1.5 px-3 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            Upload Excel / CSV
+          </button>
+        </div>
+
+        <!-- TAB 1: PASTE / QUICK ENTRY -->
+        <div id="tab-paste" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">
+              Default Material Description <span class="text-slate-400 font-normal">(used if only serials are pasted)</span>
+            </label>
+            <input type="text" id="default-desc" value="Material description" oninput="parsePasteInput()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="e.g. PVC Pipe 20mm" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-medium text-slate-700">
+                Paste from Excel <span class="text-slate-400 font-normal">(Serial OR Description + Serial)</span>
+              </label>
+              <button onclick="clearPasteInput()" class="text-xs text-slate-400 hover:text-rose-600 cursor-pointer">Clear</button>
+            </div>
+            <textarea id="paste-area" rows="11" oninput="parsePasteInput()" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none leading-relaxed" placeholder="Paste 1 column (Serials only):&#10;925202611202026000&#10;925202611202026001&#10;&#10;OR paste 2 columns from Excel (Description [Tab] Serial):&#10;Material A&#9;925202611202026000&#10;Material B&#9;825202611200001"></textarea>
+          </div>
+        </div>
+
+        <!-- TAB 2: UPLOAD EXCEL / CSV -->
+        <div id="tab-upload" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Excel Sheet Structure</label>
+            <select id="excel-mode" onchange="reprocessUploadedWorkbook()" class="w-full px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="auto">Auto-Detect Layout (Recommended)</option>
+              <option value="multicolumn">Multi-Column Material Blocks (Code in Row 1, Serials below)</option>
+              <option value="standard">Standard Rows (Col A: Description, Col B: Serial)</option>
+            </select>
+          </div>
+
+          <label for="file-upload" class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 hover:bg-blue-50/40 rounded-xl cursor-pointer transition p-3 text-center">
+            <svg class="w-6 h-6 text-blue-600 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <span id="upload-filename" class="text-xs font-semibold text-slate-700">Click to select .xlsx, .xls, or .csv</span>
+            <span class="text-[11px] text-slate-400 mt-0.5">Supports your multi-column serial sheets</span>
+            <input id="file-upload" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileUpload(event)" />
+          </label>
+
+          <!-- Material Code -> Description Mapping Box (appears when multi-column sheet is loaded) -->
+          <div id="material-mapper-box" class="hidden bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-amber-900">Detected Material Codes</span>
+              <span class="text-[11px] text-amber-700">Edit descriptions below</span>
+            </div>
+            <div id="material-mapper-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Summary & Quick Printer Settings Trigger at Bottom of Sidebar -->
+      <div class="p-4 border-t border-slate-200 bg-slate-50/80 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-500 font-medium">Current Roll Config:</span>
+          <span id="sidebar-config-summary" class="font-mono font-semibold text-slate-800">50×25mm • 2-Up</span>
+        </div>
+        <button onclick="toggleSettingsDrawer()" class="w-full py-2 px-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-lg text-xs font-semibold shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          Configure Printer & Label Settings
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- Right Live Preview Canvas -->
+    <section id="preview-wrapper" class="lg:col-span-7 xl:col-span-8 bg-slate-200/80 flex flex-col lg:h-[calc(100vh-60px)] overflow-hidden relative">
+      <!-- Preview Toolbar -->
+      <div class="no-print bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-10">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Live Print Preview</span>
+          <span id="page-dim-badge" class="text-[11px] font-mono bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md">
+            Page: 102mm × 25mm (2-Up)
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="preview-zoom" class="text-xs text-slate-500 font-medium">Zoom:</label>
+          <select id="preview-zoom" onchange="applyZoom()" class="text-xs font-medium border border-slate-300 rounded-md px-2 py-1 bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+            <option value="0.75">75%</option>
+            <option value="1" selected>100% (Actual)</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Scrollable Preview Viewport -->
+      <div class="flex-1 overflow-auto flex flex-col items-center justify-start relative">
+        <!-- Empty State Placeholder -->
+        <div id="empty-state" class="no-print m-auto p-8 max-w-md text-center space-y-3">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-400">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2v16H3V4zm4 0h1v16H7V4zm3 0h2v16h-2V4zm4 0h1v16h-1V4zm3 0h3v16h-3V4z" />
+            </svg>
+          </div>
+          <h2 class="text-sm font-bold text-slate-800">No Stickers Loaded Yet</h2>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Paste your serial numbers on the left, upload an Excel/CSV sheet, or click <strong class="text-slate-700">Load Sample Data</strong> to preview and print your 50mm × 25mm labels.
+          </p>
+        </div>
+
+        <!-- Zoomable Sheet Container -->
+        <div id="zoom-container" class="origin-top transition-transform duration-150">
+          <div id="print-sheet" class="print-sheet show-guides"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Collapsible Printer & Label Settings Drawer / Modal -->
+  <div id="settings-drawer-backdrop" onclick="closeSettingsDrawer()" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 transition-opacity"></div>
+  <div id="settings-drawer" class="no-print hidden fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl border-l border-slate-200 z-50 flex flex-col">
+    <!-- Drawer Header -->
+    <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <div>
+          <h3 class="text-sm font-bold">Printer & Label Settings</h3>
+          <p class="text-[11px] text-slate-400">Configure sticker dimensions, roll layout & barcode styling</p>
+        </div>
+      </div>
+      <button onclick="closeSettingsDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Drawer Body -->
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <!-- Sticker Size & Roll Layout -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Sticker & Roll Dimensions</span>
+          <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
+            <button id="unit-mm" onclick="setUnit('mm')" class="px-2.5 py-0.5 bg-slate-800 text-white cursor-pointer">mm</button>
+            <button id="unit-in" onclick="setUnit('in')" class="px-2.5 py-0.5 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer">inch</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Sticker Width (<span class="unit-label">mm</span>)</label>
+            <input type="number" step="0.1" id="cfg-width" value="50" oninput="updateLayoutSettings()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Sticker Height (<span class="unit-label">mm</span>)</label>
+            <input type="number" step="0.1" id="cfg-height" value="25" oninput="updateLayoutSettings()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Stickers per Row</label>
+            <select id="cfg-cols" onchange="updateLayoutSettings()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="2" selected>2 Across (2-Up Row)</option>
+              <option value="1">1 Across (Single Roll)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Gap Between (<span class="unit-label">mm</span>)</label>
+            <input type="number" step="0.1" id="cfg-gap" value="2" oninput="updateLayoutSettings()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-slate-200" />
+
+      <!-- Barcode & Text Fine-Tuning -->
+      <div class="space-y-3">
+        <span class="block text-xs font-bold uppercase tracking-wider text-slate-500">Barcode & Text Layout</span>
+
+        <!-- Material Description Toggle Switch -->
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
+          <div>
+            <span class="block text-xs font-semibold text-slate-800">Show Material Description</span>
+            <span class="block text-[11px] text-slate-500">Display title above barcode</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="cfg-show-desc" checked onchange="toggleMaterialDescription()" class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
+
+        <!-- Show Sticker Borders / Cut Lines Toggle -->
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
+          <div>
+            <span class="block text-xs font-semibold text-slate-800">Show Sticker Borders</span>
+            <span class="block text-[11px] text-slate-500">Dashed cut guides in screen preview</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="cfg-guides" checked onchange="toggleGuides()" class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div id="desc-size-wrapper" class="transition-opacity">
+            <label class="block text-xs font-medium text-slate-700 mb-1">Top Text Size (pt)</label>
+            <input type="number" step="0.5" min="5" max="18" id="cfg-desc-size" value="9" oninput="updateLayoutSettings()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-100 disabled:text-slate-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Serial Text Size (pt)</label>
+            <input type="number" step="0.5" min="5" max="16" id="cfg-serial-size" value="8.5" oninput="updateLayoutSettings()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Barcode Height (px)</label>
+            <input type="number" step="2" min="20" max="90" id="cfg-bar-height" value="42" oninput="renderStickers()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Bar Thickness (1-3)</label>
+            <input type="number" step="0.1" min="1" max="3" id="cfg-bar-width" value="1.5" oninput="renderStickers()" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+      <button onclick="closeSettingsDrawer()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition cursor-pointer">
+        Done
+      </button>
+    </div>
+  </div>
+
+  <!-- Thermal Printer Setup Modal -->
+  <div id="print-tips-modal" class="no-print hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Thermal Printer Dialog Settings</h3>
+        <button onclick="closePrintTips()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="text-xs text-slate-600 space-y-2.5 leading-relaxed">
+        <p>When you click <strong>Print Labels</strong>, check these 4 settings in your browser print window so your thermal printer feeds 1 row per sticker cleanly:</p>
+        <ol class="list-decimal pl-5 space-y-1.5 text-slate-700">
+          <li><strong>Destination:</strong> Select your Thermal Label Printer (e.g. Zebra, TSC, Xprinter, Godex).</li>
+          <li><strong>Paper Size:</strong> Select your exact roll size (e.g., <code class="bg-slate-100 px-1 rounded">102mm x 25mm</code> for 2-up, or <code class="bg-slate-100 px-1 rounded">50mm x 25mm</code> for 1-up).</li>
+          <li><strong>Margins:</strong> Set to <strong>None</strong>.</li>
+          <li><strong>Scale & Headers:</strong> Set Scale to <strong>100% (Default)</strong> and uncheck <strong>Headers and footers</strong>.</li>
+        </ol>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closePrintTips()" class="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg">Close</button>
+        <button onclick="closePrintTips(); triggerPrint();" class="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg">Open Print Dialog</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alert / Notification Toast -->
+  <div id="toast-box" class="no-print hidden fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg z-50 flex items-center gap-2">
+    <span id="toast-msg"></span>
+  </div>
+
+  <script>
+    // Application State
+    let stickerItems = []; // Array of { description: string, serial: string, code?: string }
+    let currentUnit = 'mm';
+    let uploadedWorkbook = null;
+    let codeDescriptionMap = {}; // Maps material codes (e.g. "5000004924") to user-editable descriptions
+
+    // Show non-blocking notification message
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-msg').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3200);
+    }
+
+    // Switch between Paste and Upload tabs
+    function switchInputTab(tab) {
+      const pasteBtn = document.getElementById('tab-btn-paste');
+      const uploadBtn = document.getElementById('tab-btn-upload');
+      const pastePanel = document.getElementById('tab-paste');
+      const uploadPanel = document.getElementById('tab-upload');
+
+      if (tab === 'paste') {
+        pasteBtn.className = 'py-1.5 px-3 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+        uploadBtn.className = 'py-1.5 px-3 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        pastePanel.classList.remove('hidden');
+        uploadPanel.classList.add('hidden');
+        parsePasteInput();
+      } else {
+        uploadBtn.className = 'py-1.5 px-3 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+        pasteBtn.className = 'py-1.5 px-3 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        uploadPanel.classList.remove('hidden');
+        pastePanel.classList.add('hidden');
+        if (uploadedWorkbook) {
+          reprocessUploadedWorkbook();
+        }
+      }
+    }
+
+    // Parse pasted text from Excel or manual entry
+    function parsePasteInput() {
+      const raw = document.getElementById('paste-area').value;
+      const defaultDesc = document.getElementById('default-desc').value.trim() || 'Material description';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      const parsed = [];
+      for (const line of lines) {
+        // Check if tab-separated (pasted from Excel) or comma-separated
+        let parts = line.includes('\t') ? line.split('\t') : (line.includes(',') ? line.split(',') : [line]);
+        parts = parts.map(p => p.trim()).filter(Boolean);
+
+        if (parts.length === 1) {
+          parsed.push({ description: defaultDesc, serial: parts[0] });
+        } else if (parts.length === 2) {
+          parsed.push({ description: parts[0], serial: parts[1] });
+        } else if (parts.length >= 3) {
+          // e.g. Material Code | Material Description | Serial Number
+          parsed.push({ code: parts[0], description: parts[1], serial: parts[2] });
+        }
+      }
+
+      stickerItems = parsed;
+      renderStickers();
+    }
+
+    function clearPasteInput() {
+      document.getElementById('paste-area').value = '';
+      stickerItems = [];
+      renderStickers();
+    }
+
+    // Handle Excel / CSV File Upload via SheetJS
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      document.getElementById('upload-filename').textContent = file.name;
+      const reader = new FileReader();
+
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          // raw: false ensures formatted strings are preserved without scientific notation loss where possible
+          uploadedWorkbook = XLSX.read(data, { type: 'array' });
+          reprocessUploadedWorkbook();
+          showToast(`Loaded "${file.name}" successfully.`);
+        } catch (err) {
+          console.error(err);
+          showToast('Error reading file. Please verify it is a valid Excel or CSV file.');
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    // Extract rows from the uploaded workbook based on selected layout mode
+    function reprocessUploadedWorkbook() {
+      if (!uploadedWorkbook) return;
+
+      const firstSheetName = uploadedWorkbook.SheetNames[0];
+      const sheet = uploadedWorkbook.Sheets[firstSheetName];
+      // Convert to 2D array of strings
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+
+      if (!rows || rows.length === 0) {
+        stickerItems = [];
+        renderStickers();
+        return;
+      }
+
+      let mode = document.getElementById('excel-mode').value;
+
+      // Auto-detect multi-column layout (like user's image: row 0 has multiple material codes across columns with blank spacer columns)
+      if (mode === 'auto') {
+        const firstRowNonEmpty = rows[0].filter(cell => String(cell).trim() !== '');
+        if (firstRowNonEmpty.length >= 2 && rows.length > 2) {
+          // Check if row 1 also has multiple values under those same columns
+          const secondRowNonEmpty = rows[1].filter(cell => String(cell).trim() !== '');
+          if (secondRowNonEmpty.length >= 2) {
+            mode = 'multicolumn';
+          } else {
+            mode = 'standard';
+          }
+        } else {
+          mode = 'standard';
+        }
+      }
+
+      if (mode === 'multicolumn') {
+        parseMultiColumnBlocks(rows);
+      } else {
+        document.getElementById('material-mapper-box').classList.add('hidden');
+        parseStandardTable(rows);
+      }
+    }
+
+    // Parse Multi-Column Material Blocks (Row 1 = Material Code, Rows 2+ = Serials underneath each column)
+    function parseMultiColumnBlocks(rows) {
+      const headerRow = rows[0];
+      const activeCols = [];
+
+      for (let c = 0; c < headerRow.length; c++) {
+        const code = String(headerRow[c] || '').trim();
+        if (code !== '') {
+          activeCols.push({ colIndex: c, code });
+          if (!codeDescriptionMap[code]) {
+            codeDescriptionMap[code] = `Material ${code}`;
+          }
+        }
+      }
+
+      // Build Material Code -> Description mapping UI
+      const mapperBox = document.getElementById('material-mapper-box');
+      const mapperList = document.getElementById('material-mapper-list');
+      const showDesc = document.getElementById('cfg-show-desc')?.checked ?? true;
+      mapperList.innerHTML = '';
+
+      if (activeCols.length > 0) {
+        mapperBox.classList.remove('hidden');
+        mapperBox.classList.toggle('opacity-50', !showDesc);
+        activeCols.forEach(({ code }) => {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'flex items-center gap-2 bg-white p-1.5 rounded border border-amber-200';
+          rowDiv.innerHTML = `
+            <span class="text-[11px] font-mono font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded shrink-0">${escapeHtml(code)}</span>
+            <input type="text" value="${escapeHtml(codeDescriptionMap[code])}" 
+              data-code="${escapeHtml(code)}"
+              ${showDesc ? '' : 'disabled'}
+              oninput="updateCodeDescription(this)"
+              class="mapper-desc-input w-full text-xs px-2 py-1 border border-slate-300 rounded focus:ring-1 focus:ring-blue-500 outline-none disabled:bg-slate-100 disabled:text-slate-400" 
+              placeholder="Enter Material Description..." />
+          `;
+          mapperList.appendChild(rowDiv);
+        });
+      } else {
+        mapperBox.classList.add('hidden');
+      }
+
+      rebuildItemsFromMultiColumn(rows, activeCols);
+    }
+
+    function updateCodeDescription(inputEl) {
+      const code = inputEl.getAttribute('data-code');
+      codeDescriptionMap[code] = inputEl.value;
+      reprocessUploadedWorkbook();
+    }
+
+    function rebuildItemsFromMultiColumn(rows, activeCols) {
+      const items = [];
+      for (const col of activeCols) {
+        const desc = (codeDescriptionMap[col.code] || col.code).trim();
+        for (let r = 1; r < rows.length; r++) {
+          const serial = String(rows[r][col.colIndex] || '').trim();
+          if (serial !== '') {
+            items.push({
+              code: col.code,
+              description: desc,
+              serial: serial
+            });
+          }
+        }
+      }
+      stickerItems = items;
+      renderStickers();
+    }
+
+    // Parse Standard 1-Column or 2/3-Column Table
+    function parseStandardTable(rows) {
+      const defaultDesc = document.getElementById('default-desc').value.trim() || 'Material description';
+      const items = [];
+
+      for (let r = 0; r < rows.length; r++) {
+        const nonEmpty = rows[r].map(c => String(c || '').trim()).filter(Boolean);
+        if (nonEmpty.length === 0) continue;
+
+        // Skip obvious header row if present
+        if (r === 0 && /serial/i.test(nonEmpty.join(' '))) continue;
+
+        if (nonEmpty.length === 1) {
+          items.push({ description: defaultDesc, serial: nonEmpty[0] });
+        } else if (nonEmpty.length === 2) {
+          items.push({ description: nonEmpty[0], serial: nonEmpty[1] });
+        } else {
+          items.push({ code: nonEmpty[0], description: nonEmpty[1], serial: nonEmpty[2] });
+        }
+      }
+
+      stickerItems = items;
+      renderStickers();
+    }
+
+    // Load Sample Data matching user's exact format & multi-column structure
+    function loadSampleData() {
+      switchInputTab('paste');
+      document.getElementById('default-desc').value = 'Material description';
+      document.getElementById('paste-area').value = [
+        'Material description\tPCVVYYMMDDXXXXXX',
+        'Material description\t925202611202026000',
+        'Material description\t925202611202026001',
+        'Material description\t925202611202026002',
+        'Material description\t825202611200001',
+        'Material description\t825202611200002',
+        'Material description\t1625202611200000',
+        'Material description\t2125202611190001'
+      ].join('\n');
+      parsePasteInput();
+      showToast('Loaded 8 sample stickers (4 rows of 2-up).');
+    }
+
+    // Switch between mm and inches
+    function setUnit(unit) {
+      if (unit === currentUnit) return;
+      const wEl = document.getElementById('cfg-width');
+      const hEl = document.getElementById('cfg-height');
+      const gEl = document.getElementById('cfg-gap');
+
+      let w = parseFloat(wEl.value) || 50;
+      let h = parseFloat(hEl.value) || 25;
+      let g = parseFloat(gEl.value) || 2;
+
+      if (unit === 'in') {
+        wEl.value = (w / 25.4).toFixed(2);
+        hEl.value = (h / 25.4).toFixed(2);
+        gEl.value = (g / 25.4).toFixed(2);
+        document.getElementById('unit-in').className = 'px-2 py-0.5 bg-slate-800 text-white';
+        document.getElementById('unit-mm').className = 'px-2 py-0.5 bg-white text-slate-700 hover:bg-slate-100';
+      } else {
+        wEl.value = Math.round(w * 25.4);
+        hEl.value = Math.round(h * 25.4);
+        gEl.value = Math.round(g * 25.4 * 10) / 10;
+        document.getElementById('unit-mm').className = 'px-2 py-0.5 bg-slate-800 text-white';
+        document.getElementById('unit-in').className = 'px-2 py-0.5 bg-white text-slate-700 hover:bg-slate-100';
+      }
+
+      currentUnit = unit;
+      document.querySelectorAll('.unit-label').forEach(el => el.textContent = unit);
+      updateLayoutSettings();
+    }
+
+    // Update CSS variables & dynamic @page rule for exact thermal dimensions
+    function updateLayoutSettings() {
+      const w = parseFloat(document.getElementById('cfg-width').value) || 50;
+      const h = parseFloat(document.getElementById('cfg-height').value) || 25;
+      const cols = parseInt(document.getElementById('cfg-cols').value, 10) || 2;
+      const gap = cols === 1 ? 0 : (parseFloat(document.getElementById('cfg-gap').value) || 0);
+      const descSize = parseFloat(document.getElementById('cfg-desc-size').value) || 9;
+      const serialSize = parseFloat(document.getElementById('cfg-serial-size').value) || 8.5;
+
+      const rowWidth = cols === 1 ? w : (w * cols) + (gap * (cols - 1));
+      const root = document.documentElement;
+
+      root.style.setProperty('--label-w', `${w}${currentUnit}`);
+      root.style.setProperty('--label-h', `${h}${currentUnit}`);
+      root.style.setProperty('--col-gap', `${gap}${currentUnit}`);
+      root.style.setProperty('--cols', String(cols));
+      root.style.setProperty('--row-w', `${rowWidth}${currentUnit}`);
+      root.style.setProperty('--desc-size', `${descSize}pt`);
+      root.style.setProperty('--serial-size', `${serialSize}pt`);
+
+      // Inject dynamic @page rule so browser print dialog matches exact sticker row size
+      const pageStyleEl = document.getElementById('dynamic-page-style');
+      if (pageStyleEl) {
+        pageStyleEl.textContent = `@page { size: ${Number(rowWidth.toFixed(3))}${currentUnit} ${Number(h.toFixed(3))}${currentUnit}; margin: 0; }`;
+      }
+
+      // Update header badge & sidebar summary
+      const badge = document.getElementById('page-dim-badge');
+      badge.textContent = `Page: ${Number(rowWidth.toFixed(2))}${currentUnit} × ${h}${currentUnit} (${cols}-Up)`;
+      const sidebarSummary = document.getElementById('sidebar-config-summary');
+      if (sidebarSummary) {
+        sidebarSummary.textContent = `${w}×${h}${currentUnit} • ${cols}-Up`;
+      }
+
+      renderStickers();
+    }
+
+    function toggleSettingsDrawer() {
+      const drawer = document.getElementById('settings-drawer');
+      const backdrop = document.getElementById('settings-drawer-backdrop');
+      const isHidden = drawer.classList.contains('hidden');
+      if (isHidden) {
+        drawer.classList.remove('hidden');
+        backdrop.classList.remove('hidden');
+      } else {
+        closeSettingsDrawer();
+      }
+    }
+
+    function closeSettingsDrawer() {
+      document.getElementById('settings-drawer').classList.add('hidden');
+      document.getElementById('settings-drawer-backdrop').classList.add('hidden');
+    }
+
+    function toggleGuides() {
+      const sheet = document.getElementById('print-sheet');
+      if (document.getElementById('cfg-guides').checked) {
+        sheet.classList.add('show-guides');
+      } else {
+        sheet.classList.remove('show-guides');
+      }
+    }
+
+    // Toggle Material Description visibility and update related input states
+    function toggleMaterialDescription() {
+      const showDesc = document.getElementById('cfg-show-desc').checked;
+      const defaultDescInput = document.getElementById('default-desc');
+      const descSizeInput = document.getElementById('cfg-desc-size');
+      const descSizeWrapper = document.getElementById('desc-size-wrapper');
+      const mapperBox = document.getElementById('material-mapper-box');
+
+      // Enable/disable and visually dim Material Description inputs
+      defaultDescInput.disabled = !showDesc;
+      defaultDescInput.classList.toggle('bg-slate-100', !showDesc);
+      defaultDescInput.classList.toggle('text-slate-400', !showDesc);
+
+      descSizeInput.disabled = !showDesc;
+      descSizeWrapper.classList.toggle('opacity-50', !showDesc);
+
+      if (mapperBox) {
+        mapperBox.classList.toggle('opacity-50', !showDesc);
+        mapperBox.querySelectorAll('.mapper-desc-input').forEach(inp => {
+          inp.disabled = !showDesc;
+        });
+      }
+
+      renderStickers();
+    }
+
+    function applyZoom() {
+      const zoom = parseFloat(document.getElementById('preview-zoom').value) || 1;
+      const container = document.getElementById('zoom-container');
+      container.style.transform = `scale(${zoom})`;
+    }
+
+    // Render all stickers grouped into 1-up or 2-up rows
+    function renderStickers() {
+      const sheet = document.getElementById('print-sheet');
+      const emptyState = document.getElementById('empty-state');
+      const cols = parseInt(document.getElementById('cfg-cols').value, 10) || 2;
+      const showDesc = document.getElementById('cfg-show-desc').checked;
+      const baseBarHeight = parseInt(document.getElementById('cfg-bar-height').value, 10) || 42;
+      // Slightly increase barcode height when Material Description is disabled for balanced vertical fill
+      const effectiveBarHeight = showDesc ? baseBarHeight : Math.round(baseBarHeight * 1.25);
+      const barWidth = parseFloat(document.getElementById('cfg-bar-width').value) || 1.5;
+
+      sheet.innerHTML = '';
+
+      if (!stickerItems || stickerItems.length === 0) {
+        emptyState.classList.remove('hidden');
+        document.getElementById('stat-stickers').textContent = '0';
+        document.getElementById('stat-rows').textContent = '0';
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      const totalRows = Math.ceil(stickerItems.length / cols);
+      document.getElementById('stat-stickers').textContent = stickerItems.length;
+      document.getElementById('stat-rows').textContent = totalRows;
+
+      // Build rows
+      for (let i = 0; i < stickerItems.length; i += cols) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'sticker-row';
+
+        for (let c = 0; c < cols; c++) {
+          const item = stickerItems[i + c];
+          const cellDiv = document.createElement('div');
+          cellDiv.className = 'sticker-cell';
+
+          if (item) {
+            if (showDesc) {
+              const descDiv = document.createElement('div');
+              descDiv.className = 'sticker-desc';
+              descDiv.textContent = item.description;
+              cellDiv.appendChild(descDiv);
+            } else {
+              // Center barcode & serial vertically when top description is hidden
+              cellDiv.style.justifyContent = 'center';
+              cellDiv.style.gap = '1.2mm';
+            }
+
+            const barcodeWrap = document.createElement('div');
+            barcodeWrap.className = 'sticker-barcode-wrap';
+            if (!showDesc) {
+              barcodeWrap.style.flex = '0 1 auto';
+            }
+            const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            barcodeWrap.appendChild(svgEl);
+
+            const serialDiv = document.createElement('div');
+            serialDiv.className = 'sticker-serial';
+            serialDiv.textContent = item.serial;
+
+            cellDiv.appendChild(barcodeWrap);
+            cellDiv.appendChild(serialDiv);
+            rowDiv.appendChild(cellDiv);
+
+            // Generate crisp Code 128 barcode
+            try {
+              JsBarcode(svgEl, item.serial, {
+                format: 'CODE128',
+                width: barWidth,
+                height: effectiveBarHeight,
+                displayValue: false, // Rendered cleanly via our bottom serial div for sharp control
+                margin: 2,
+                background: 'transparent',
+                lineColor: '#000000'
+              });
+            } catch (err) {
+              barcodeWrap.innerHTML = `<span class="text-[9px] text-rose-600 font-mono">Invalid Barcode</span>`;
+            }
+          } else {
+            // Empty slot in a 2-up row when total count is odd
+            cellDiv.style.visibility = 'hidden';
+            rowDiv.appendChild(cellDiv);
+          }
+        }
+
+        sheet.appendChild(rowDiv);
+      }
+    }
+
+    // Trigger browser print dialog (temporarily resets zoom so 1:1 scale prints accurately)
+    function triggerPrint() {
+      if (!stickerItems || stickerItems.length === 0) {
+        showToast('Please add or upload serial numbers before printing.');
+        return;
+      }
+      const zoomContainer = document.getElementById('zoom-container');
+      const prevTransform = zoomContainer.style.transform;
+      zoomContainer.style.transform = 'scale(1)';
+
+      setTimeout(() => {
+        window.print();
+        zoomContainer.style.transform = prevTransform;
+      }, 80);
+    }
+
+    function openPrintTips() {
+      document.getElementById('print-tips-modal').classList.remove('hidden');
+    }
+
+    function closePrintTips() {
+      document.getElementById('print-tips-modal').classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Client-side browser inspection & shortcut protections
+    document.addEventListener('contextmenu', function(e) {
+      // Allow right-click only inside input or textarea fields for paste convenience
+      const tag = e.target.tagName.toLowerCase();
+      if (tag !== 'input' && tag !== 'textarea') {
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener('keydown', function(e) {
+      const key = e.key ? e.key.toUpperCase() : '';
+      const isCtrlOrCmd = e.ctrlKey || e.metaKey;
+
+      // Block F12
+      if (e.key === 'F12' || e.keyCode === 123) {
+        e.preventDefault();
+        return false;
+      }
+
+      // Block Ctrl+Shift+I / J / C and Cmd+Option+I / J / C
+      if (isCtrlOrCmd && (e.shiftKey || e.altKey) && (key === 'I' || key === 'J' || key === 'C')) {
+        e.preventDefault();
+        return false;
+      }
+
+      // Block View Source (Ctrl+U / Cmd+U) and Save Page (Ctrl+S / Cmd+S)
+      if (isCtrlOrCmd && (key === 'U' || key === 'S')) {
+        e.preventDefault();
+        return false;
+      }
+    });
+
+    // Initialize on load (starts clean with 0 stickers; sample data only loads on button click)
+    window.addEventListener('DOMContentLoaded', () => {
+      updateLayoutSettings();
+      applyZoom();
+      renderStickers();
+    });
+  </script>
+</body>
+</html>
